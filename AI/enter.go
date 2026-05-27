@@ -47,9 +47,9 @@ const (
 
 // HistoryManager stores plain-text conversation history in a thread-safe way.
 type HistoryManager struct {
-	mu           sync.Mutex
-	messages     []openai.ChatCompletionMessage
-	systemPrompt string // Fixed system prompt kept at messages[0].
+	mu             sync.Mutex
+	HistoryMessage []openai.ChatCompletionMessage
+	systemPrompt   string // Fixed system prompt kept at messages[0].
 }
 
 var HistoryRecord *HistoryManager // Global conversation history manager.
@@ -58,7 +58,7 @@ var HistoryRecord *HistoryManager // Global conversation history manager.
 func NewHistoryManager(systemPrompt string) *HistoryManager {
 	return &HistoryManager{
 		mu: sync.Mutex{},
-		messages: []openai.ChatCompletionMessage{
+		HistoryMessage: []openai.ChatCompletionMessage{
 			{
 				Role:    openai.ChatMessageRoleSystem,
 				Content: systemPrompt,
@@ -72,7 +72,7 @@ func NewHistoryManager(systemPrompt string) *HistoryManager {
 func (hm *HistoryManager) Len() int {
 	hm.mu.Lock()
 	defer hm.mu.Unlock()
-	return len(hm.messages)
+	return len(hm.HistoryMessage)
 }
 
 // TrimHistory trims history while preserving complete recent rounds.
@@ -81,45 +81,33 @@ func (hm *HistoryManager) TrimHistory() {
 	defer hm.mu.Unlock()
 
 	// Skip trimming when the limit has not been reached.
-	if len(hm.messages) <= core.Config.HistoryConfig.MaxHistoryLength {
+	if len(hm.HistoryMessage) <= core.Config.HistoryConfig.MaxHistoryLength {
 		return
 	}
-
-	newMessages := make([]openai.ChatCompletionMessage, 0, core.Config.HistoryConfig.MaxHistoryLength)
-
-	// Always keep the system prompt at the beginning.
-	newMessages = append(newMessages, openai.ChatCompletionMessage{
-		Role:    openai.ChatMessageRoleSystem,
-		Content: hm.systemPrompt,
-	})
-
 	// Keep history from the configured cut position and preserve full rounds.
 	start := core.Config.HistoryConfig.CutStartPosition
-	if start%2 == 0 {
-		start++ // Ensure trimming starts from a user message.
+	hm.HistoryMessage = hm.HistoryMessage[start:]
+	hm.HistoryMessage[0] = openai.ChatCompletionMessage{
+		Role:    openai.ChatMessageRoleSystem,
+		Content: hm.systemPrompt,
 	}
 
-	if start < len(hm.messages) {
-		newMessages = append(newMessages, hm.messages[start:]...)
-	}
-
-	hm.messages = newMessages
-	logrus.Debugf("历史已裁剪，当前长度: %d", len(hm.messages))
+	logrus.Debugf("历史已裁剪，当前长度: %d", len(hm.HistoryMessage))
 }
 
 // AddMessage appends a message to history.
 func (hm *HistoryManager) AddMessage(msg openai.ChatCompletionMessage) {
 	hm.mu.Lock()
 	defer hm.mu.Unlock()
-	hm.messages = append(hm.messages, msg)
+	hm.HistoryMessage = append(hm.HistoryMessage, msg)
 }
 
 // GetMessages returns a copy of the history messages.
 func (hm *HistoryManager) GetMessages() []openai.ChatCompletionMessage {
 	hm.mu.Lock()
 	defer hm.mu.Unlock()
-	messages := make([]openai.ChatCompletionMessage, len(hm.messages))
-	copy(messages, hm.messages)
+	messages := make([]openai.ChatCompletionMessage, len(hm.HistoryMessage))
+	copy(messages, hm.HistoryMessage)
 	return messages
 }
 
@@ -269,18 +257,16 @@ func SendToAIWithImage(msg, image string) (string, error) {
 		Role:    openai.ChatMessageRoleUser,
 		Content: userContent,
 	})
-
+	// Add AI's response as a user message to the history, otherwise the AI may repeat the same sentence repeatedly.
 	HistoryRecord.AddMessage(openai.ChatCompletionMessage{
 		Role:    openai.ChatMessageRoleUser,
 		Content: "观众" + conf.Name + "说" + assistantContent,
 	})
 
 	// Keep the history window within limits.
-	if HistoryRecord.Len() > core.Config.HistoryConfig.MaxHistoryLength {
-		HistoryRecord.TrimHistory()
-	}
+	HistoryRecord.TrimHistory()
 
-	logrus.Infof("AI回复成功 (模型:%s): %s", conf.Name, assistantContent)
+	logrus.Infof("AI回复成功 (角色:%s): %s", conf.Name, assistantContent)
 	return assistantContent, nil
 }
 
