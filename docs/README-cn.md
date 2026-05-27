@@ -98,7 +98,7 @@ ZhiMu
 ### 1. 克隆项目
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Bury-Lee/ZhiMu?tab=readme-ov-file
 cd ZhiMu
 ```
 

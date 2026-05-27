@@ -59,7 +59,7 @@ Notes:
 ### 1. Clone the project
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Bury-Lee/ZhiMu?tab=readme-ov-file
 cd ZhiMu
 ```
 
