@@ -1,5 +1,7 @@
 # ZhiMu
 
+Other Language: [中文](docs/README-cn.md)
+
 ZhiMu is an AI-powered danmaku assistant for live streaming on Windows. It periodically captures the current screen, sends the screenshot together with optional streamer input to an LLM, and renders the generated short comments as floating danmaku on top of the desktop.
 
 The current core pipeline is:
