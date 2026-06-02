@@ -69,7 +69,7 @@ audio_recording:
   # Whether audio recording is enabled
   enable: false
   # Audio cache directory
-  cache_dir: cache/audio
+  cache_dir: ""
   # Audio recording interval in seconds
   interval: 10
 
